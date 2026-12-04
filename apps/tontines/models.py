@@ -3,6 +3,10 @@ from django.db import models
 
 
 class Tontine(models.Model):
+    class Offre(models.TextChoices):
+        FREEMIUM = "freemium", "Freemium"
+        PRO = "pro", "Pro"
+
     class Frequence(models.TextChoices):
         HEBDOMADAIRE = "hebdomadaire", "Hebdomadaire"
         MENSUELLE = "mensuelle", "Mensuelle"
@@ -24,6 +28,8 @@ class Tontine(models.Model):
     date_debut = models.DateField()
     statut = models.CharField(max_length=20, choices=Statut.choices, default=Statut.ACTIVE)
     regles_penalite = models.JSONField(default=dict, blank=True)
+    offre = models.CharField(max_length=20, choices=Offre.choices, default=Offre.FREEMIUM)
+    quota_sms_mensuel = models.PositiveIntegerField(default=0)
     cree_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="tontines_creees")
 
     class Meta:

@@ -10,4 +10,4 @@ def test_sante_renvoie_statut_ok():
     reponse = client.get(reverse("sante"))
 
     assert reponse.status_code == 200
-    assert reponse.json() == {"statut": "ok"}
+    assert reponse.json() == {"statut": "ok", "version": "1.0.0"}

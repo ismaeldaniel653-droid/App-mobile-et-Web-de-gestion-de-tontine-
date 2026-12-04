@@ -1,12 +1,22 @@
 import hashlib
 import hmac
+import uuid
 from datetime import timedelta
 
+from django.conf import settings
+from django.db import IntegrityError, transaction
+from django.db.models import Count, Sum
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 
+from apps.audit.services import journaliser
 from apps.tontines.models import Adhesion, Cycle
 
 from .models import Cotisation, Paiement, Penalite
+
+
+class ConflitCleIdempotence(Exception):
+    pass
 
 
 def calculer_montant_du(mains, montant_cotisation, penalite_reportee):
@@ -32,8 +42,7 @@ def calculer_penalite_retard(jours_retard, regle):
         return 0
 
     if regle.get("type") == "pourcentage":
-        valeur = float(regle.get("valeur", 0))
-        return int(valeur)
+        return int(regle.get("valeur", 0))
 
     return int(regle.get("montant", 0))
 
@@ -41,8 +50,12 @@ def calculer_penalite_retard(jours_retard, regle):
 def calculer_penalite_absence(montant_du, regle):
     """Retourne le montant d'une pénalité d'absence."""
     if regle.get("type") == "pourcentage":
-        valeur = float(regle.get("valeur", 0))
-        return int((montant_du * valeur) / 100)
+        valeur = int(regle.get("valeur", 0))
+        montant = (montant_du * valeur) // 100
+        reste = (montant_du * valeur) % 100
+        if reste:
+            montant += 1
+        return montant
     return int(regle.get("montant", 0))
 
 
@@ -93,6 +106,14 @@ def appliquer_penalites(cycle, aujourdhui):
 def valider_beneficiaire_possible(adhesion, cycle):
     if adhesion.mains <= 0:
         raise ValueError("Une adhesion doit avoir au moins une main.")
+    nombre_passages = Cycle.objects.filter(
+        tontine=cycle.tontine,
+        beneficiaire=adhesion.utilisateur,
+    ).exclude(pk=cycle.pk).count()
+    if nombre_passages >= adhesion.mains:
+        raise ValueError(
+            "Ce membre ne peut pas etre beneficiaire plus souvent que son nombre de mains."
+        )
     if cycle.beneficiaire_id is not None and cycle.beneficiaire_id != adhesion.utilisateur_id:
         if cycle.statut in {Cycle.Statut.OUVERT, Cycle.Statut.TERMINE}:
             raise ValueError("L'ordre est verrouille et ne peut plus etre change.")
@@ -107,10 +128,143 @@ def calculer_code_verification(identifiant, montant, horodatage, cle_secrete):
     return digest[:6].upper()
 
 
+@transaction.atomic
+def _creer_paiement(cotisation_id, montant, mode, enregistre_par, cle_idempotence):
+    if montant <= 0:
+        raise ValueError("Le montant du paiement doit etre superieur a zero.")
+
+    if cle_idempotence is not None:
+        paiement_existant = Paiement.objects.filter(cle_idempotence=cle_idempotence).first()
+        if paiement_existant is not None:
+            return _retourner_paiement_idempotent(
+                paiement_existant,
+                cotisation_id,
+                montant,
+                mode,
+                enregistre_par,
+            )
+
+    cotisation = (
+        Cotisation.objects.select_for_update()
+        .select_related("cycle__tontine", "adhesion__utilisateur")
+        .get(pk=cotisation_id)
+    )
+    if cle_idempotence is not None:
+        paiement_existant = Paiement.objects.filter(cle_idempotence=cle_idempotence).first()
+        if paiement_existant is not None:
+            return _retourner_paiement_idempotent(
+                paiement_existant,
+                cotisation_id,
+                montant,
+                mode,
+                enregistre_par,
+            )
+
+    montant_deja_paye = sum(paiement.montant for paiement in cotisation.paiements.all())
+    montant_deja_paye = max(montant_deja_paye, cotisation.montant_paye)
+    if montant_deja_paye + montant > cotisation.montant_du:
+        raise ValueError("Le montant depasse le reste a payer pour cette cotisation.")
+
+    paiement = Paiement.objects.create(
+        cotisation=cotisation,
+        montant=montant,
+        mode=mode,
+        cle_idempotence=cle_idempotence,
+        reference_transaction=uuid.uuid4().hex,
+        enregistre_par=enregistre_par,
+        code_verification="000000",
+    )
+    code = calculer_code_verification(
+        paiement.pk,
+        paiement.montant,
+        paiement.date.isoformat(),
+        settings.SECRET_KEY,
+    )
+    Paiement.objects.filter(pk=paiement.pk).update(code_verification=code)
+    paiement.code_verification = code
+
+    cotisation.montant_paye = montant_deja_paye + montant
+    cotisation.statut = (
+        Cotisation.Statut.PAYE
+        if cotisation.montant_paye == cotisation.montant_du
+        else Cotisation.Statut.PARTIEL
+    )
+    cotisation.save(update_fields=["montant_paye", "statut"])
+    journaliser(
+        "enregistrement_paiement",
+        f"paiement:{paiement.pk}",
+        utilisateur=enregistre_par,
+        nouvelle_valeur=f"{paiement.montant} FCFA",
+    )
+    return paiement
+
+
+def _retourner_paiement_idempotent(paiement, cotisation_id, montant, mode, enregistre_par):
+    if (
+        paiement.cotisation_id != cotisation_id
+        or paiement.montant != montant
+        or paiement.mode != mode
+        or paiement.enregistre_par_id != enregistre_par.pk
+    ):
+        raise ConflitCleIdempotence(
+            "Cette cle d'idempotence a deja ete utilisee avec des donnees differentes."
+        )
+    return paiement
+
+
+def enregistrer_paiement(cotisation_id, montant, mode, enregistre_par, cle_idempotence=None):
+    if montant <= 0:
+        raise ValueError("Le montant du paiement doit etre superieur a zero.")
+    if cle_idempotence is None:
+        return _creer_paiement(cotisation_id, montant, mode, enregistre_par, None)
+
+    paiement_existant = Paiement.objects.filter(cle_idempotence=cle_idempotence).first()
+    if paiement_existant is not None:
+        return _retourner_paiement_idempotent(
+            paiement_existant,
+            cotisation_id,
+            montant,
+            mode,
+            enregistre_par,
+        )
+
+    try:
+        return _creer_paiement(cotisation_id, montant, mode, enregistre_par, cle_idempotence)
+    except IntegrityError:
+        paiement_existant = Paiement.objects.filter(cle_idempotence=cle_idempotence).first()
+        if paiement_existant is None:
+            raise
+        return _retourner_paiement_idempotent(
+            paiement_existant,
+            cotisation_id,
+            montant,
+            mode,
+            enregistre_par,
+        )
+
+
+def verifier_paiement(paiement):
+    code_attendu = calculer_code_verification(
+        paiement.pk,
+        paiement.montant,
+        paiement.date.isoformat(),
+        settings.SECRET_KEY,
+    )
+    return constant_time_compare(paiement.code_verification, code_attendu)
+
+
 def calculer_solde(adhesion):
-    total_cotisations = sum(c.montant_paye for c in adhesion.cotisations.all())
-    total_paiements = sum(p.montant for p in Paiement.objects.filter(cotisation__adhesion=adhesion))
-    return int(total_cotisations + total_paiements)
+    paiements_par_cotisation = {
+        ligne["cotisation_id"]: (ligne["total"], ligne["nombre"])
+        for ligne in Paiement.objects.filter(cotisation__adhesion=adhesion)
+        .values("cotisation_id")
+        .annotate(total=Sum("montant"), nombre=Count("id"))
+    }
+    total = 0
+    for cotisation in adhesion.cotisations.all():
+        total_paiements, nombre_paiements = paiements_par_cotisation.get(cotisation.pk, (0, 0))
+        total += total_paiements if nombre_paiements else cotisation.montant_paye
+    return int(total)
 
 
 def generer_cycles(tontine, nombre_cycles=1):
@@ -141,5 +295,13 @@ def generer_cycles(tontine, nombre_cycles=1):
                     "statut": Cotisation.Statut.ABSENT,
                 },
             )
+        montant_total = (
+            cycle.cotisations.filter(adhesion__statut=Adhesion.Statut.ACTIF)
+            .aggregate(total=Sum("montant_du"))["total"]
+            or 0
+        )
+        if cycle.montant_a_verser != montant_total:
+            cycle.montant_a_verser = montant_total
+            cycle.save(update_fields=["montant_a_verser"])
         cycles.append(cycle)
     return cycles

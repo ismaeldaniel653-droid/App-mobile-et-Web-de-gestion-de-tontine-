@@ -13,6 +13,7 @@ env/
 *.log
 local_settings.py
 db.sqlite3
+*.sqlite3.avant-migrations
 media/
 staticfiles/
 
@@ -34,3 +35,8 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Applications Web
+web/node_modules/
+web/dist/
+web/.env

@@ -18,7 +18,7 @@ class VueSante(APIView):
 		)
 	)
 	def get(self, request):
-		return Response({"statut": "ok"})
+		return Response({"statut": "ok", "version": "1.0.0"})
 
 
 urlpatterns = [
@@ -26,6 +26,8 @@ urlpatterns = [
 	path("api/sante/", VueSante.as_view(), name="sante"),
 	path("api/auth/", include("apps.utilisateurs.urls")),
 	path("api/", include("apps.tontines.urls")),
+	path("api/", include("apps.finances.urls")),
+	path("api/", include("apps.couverture.urls")),
 	path("api/schema/", SpectacularAPIView.as_view(permission_classes=[AllowAny]), name="schema"),
 	path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema", permission_classes=[AllowAny]), name="swagger-ui"),
 ]

@@ -16,6 +16,23 @@ La configuration locale est `config.settings.dev`. La passerelle SMS de developp
 
 Lancer les tests avec `python -m pytest`. La documentation interactive est disponible sur `/api/docs/` et le schema OpenAPI sur `/api/schema/`.
 
+## Application Web
+
+Depuis `web/`, lancer `npm install`, puis `npm run dev`. L'application utilise Vite,
+React, Tailwind CSS et le client API configure dans `web/src/api/clientApi.js`.
+Copier `web/.env.example` vers `web/.env` pour remplacer l'URL de l'API si necessaire.
+Le build de production se lance avec `npm run build`.
+Les ecrans `/connexion` et `/rejoindre/:jeton` utilisent les routes OTP et invitation
+du backend. Une invitation publique ne divulgue que les informations generales de la tontine.
+Le tableau de bord Web est disponible sur `/tableau-de-bord`, `/tontines/nouvelle`
+et `/tontines/:id` ; il s'appuie sur les tontines pour lesquelles le compte possede
+une adhesion active.
+Le tresorier peut y enregistrer les paiements deja encaisses hors application et partager
+un recu. Un membre actif peut verifier un code depuis `/verifier-recu`.
+
+La palette Web reprend la maquette Vakoa : fond noir `#000000`, surfaces anthracite
+`#141414`, texte clair `#F5F5F5`, texte secondaire `#9A9A9A` et accent or `#F2B705`.
+
 ## Production
 
 Utiliser `DJANGO_SETTINGS_MODULE=config.settings.prod`, definir une cle `DJANGO_SECRET_KEY` aleatoire et unique, renseigner `DJANGO_ALLOWED_HOSTS`, les parametres PostgreSQL, Redis et les origines CORS HTTPS. `config.settings.prod` refuse une cle absente ou la valeur d'exemple et active les protections HTTPS. Avant le deploiement, lancer `python manage.py check --deploy` avec les variables de production.

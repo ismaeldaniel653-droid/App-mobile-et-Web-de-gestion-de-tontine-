@@ -60,6 +60,11 @@ def test_creer_tontine_et_lister_mes_tontines(client_api, create_user, tontine_p
 
     assert reponse_creation.status_code == 201
     assert reponse_creation.json()["nom"] == "Nouvelle tontine"
+    tontine_creee = Tontine.objects.get(pk=reponse_creation.json()["id"])
+    assert tontine_creee.cycles.count() == 1
+    adhesion_creatrice = Adhesion.objects.get(tontine=tontine_creee, utilisateur=utilisateur)
+    assert adhesion_creatrice.mains == 1
+    assert tontine_creee.cycles.first().cotisations.count() == 1
 
     reponse_liste = client_api.get(reverse("tontines_liste"))
     assert reponse_liste.status_code == 200
@@ -159,3 +164,71 @@ def test_changer_role_d_un_membre(client_api, create_user, tontine_president):
     assert reponse.status_code == 200
     adhesion.refresh_from_db()
     assert adhesion.role == "tresorier"
+
+
+@pytest.mark.django_db
+def test_tontine_freemium_refuse_le_11e_membre(client_api, create_user, tontine_president):
+    utilisateur, tontine = tontine_president
+    for index in range(9):
+        membre = create_user(f"+237690001{index:03d}")
+        Adhesion.objects.create(
+            utilisateur=membre,
+            tontine=tontine,
+            role="membre",
+            mains=1,
+            statut="actif",
+        )
+
+    nouvel_utilisateur = create_user("+237690009999")
+    invitation = Invitation.objects.create(
+        tontine=tontine,
+        role_propose="membre",
+        jeton="token-freemium-limite",
+        expire_le=timezone.now() + timedelta(days=1),
+        usage_unique=True,
+    )
+    client_api.force_authenticate(user=nouvel_utilisateur)
+
+    reponse = client_api.post(
+        reverse("rejoindre_tontine"),
+        {"jeton": invitation.jeton},
+        format="json",
+    )
+
+    assert reponse.status_code == 400
+    assert "10 membres actifs" in reponse.json()["erreur"]
+
+
+@pytest.mark.django_db
+def test_tontine_pro_accepte_plus_de_10_membres(client_api, create_user, tontine_president):
+    utilisateur, tontine = tontine_president
+    tontine.offre = "pro"
+    tontine.save(update_fields=["offre"])
+
+    for index in range(10):
+        membre = create_user(f"+237690002{index:03d}")
+        Adhesion.objects.create(
+            utilisateur=membre,
+            tontine=tontine,
+            role="membre",
+            mains=1,
+            statut="actif",
+        )
+
+    nouvel_utilisateur = create_user("+237690008888")
+    invitation = Invitation.objects.create(
+        tontine=tontine,
+        role_propose="membre",
+        jeton="token-pro-sans-limite",
+        expire_le=timezone.now() + timedelta(days=1),
+        usage_unique=True,
+    )
+    client_api.force_authenticate(user=nouvel_utilisateur)
+
+    reponse = client_api.post(
+        reverse("rejoindre_tontine"),
+        {"jeton": invitation.jeton},
+        format="json",
+    )
+
+    assert reponse.status_code == 200

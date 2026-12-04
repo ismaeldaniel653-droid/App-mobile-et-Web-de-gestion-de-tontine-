@@ -70,6 +70,7 @@ def test_calculer_penalite_retard(jours_retard, regle, expected):
         (5000, {"type": "pourcentage", "valeur": 10}, 500),
         (5000, {"type": "fixe", "montant": 300}, 300),
         (10000, {"type": "pourcentage", "valeur": 12}, 1200),
+        (1001, {"type": "pourcentage", "valeur": 10}, 101),
     ],
 )
 def test_calculer_penalite_absence(montant_du, regle, expected):

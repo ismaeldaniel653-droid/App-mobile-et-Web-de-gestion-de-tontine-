@@ -1,15 +1,53 @@
+import time
+
 from drf_spectacular.utils import OpenApiExample, extend_schema, inline_serializer
+from django.core.cache import cache
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.settings import api_settings
 from rest_framework.views import APIView
+from rest_framework.throttling import BaseThrottle
 
 from .serializers import DemandeCodeSerializer, VerificationCodeSerializer
 from .services import ErreurAuthentification, demander_code, verifier_code
 
 
+class LimitateurDebitIp(BaseThrottle):
+    def allow_request(self, request, view):
+        identifiant = self.get_ident(request)
+        scope = getattr(view, "throttle_scope", None)
+        if identifiant is None or scope is None:
+            return True
+
+        taux = api_settings.DEFAULT_THROTTLE_RATES.get(scope)
+        if not taux:
+            return True
+
+        nombre, unite = taux.split("/")
+        durees = {"minute": 60, "hour": 3600, "day": 86400}
+        duree = durees.get(unite)
+        if duree is None:
+            return True
+
+        cle = f"limite_ip_{scope}_{identifiant}"
+        maintenant = time.time()
+        historique = [instant for instant in cache.get(cle, []) if maintenant - instant < duree]
+        if len(historique) >= int(nombre):
+            cache.set(cle, historique, timeout=duree)
+            return False
+
+        historique.append(maintenant)
+        cache.set(cle, historique, timeout=duree)
+        return True
+
+    def get_ident(self, request):
+        return request.META.get("REMOTE_ADDR") or request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[0].strip()
+
+
 class VueDemanderCode(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [LimitateurDebitIp]
     throttle_scope = "otp_demande"
 
     @extend_schema(
@@ -50,7 +88,7 @@ class VueDemanderCode(APIView):
 class VueVerifierCode(APIView):
     permission_classes = [AllowAny]
     throttle_scope = "otp_verification"
-
+    throttle_classes = [LimitateurDebitIp]
     @extend_schema(
         request=VerificationCodeSerializer,
         responses={

@@ -1,7 +1,9 @@
 from django.shortcuts import get_object_or_404
-from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.throttling import UserRateThrottle
+from django.utils import timezone
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers, status
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -11,8 +13,10 @@ from .models import Adhesion, Invitation, Tontine
 from .permissions import PermissionRoleTontine
 from .serializers import (
     AdhesionSerializer,
+    ApercuInvitationSerializer,
     ChangerRoleSerializer,
     CreationTontineSerializer,
+    DetailTontineSerializer,
     InvitationSerializer,
     RejoindreTontineSerializer,
     TontineSerializer,
@@ -22,12 +26,9 @@ from .services import (
     creer_invitation_tontine,
     creer_tontine,
     lister_tontines_utilisateur,
+    obtenir_detail_tontine,
     rejoindre_tontine_par_jeton,
 )
-
-
-from drf_spectacular.utils import extend_schema, inline_serializer
-from rest_framework import serializers
 
 
 class VueListeTontines(APIView):
@@ -44,7 +45,7 @@ class VueListeTontines(APIView):
     )
     def get(self, request):
         tontines = lister_tontines_utilisateur(request.user)
-        serializer = TontineSerializer(tontines, many=True)
+        serializer = TontineSerializer(tontines, many=True, context={"request": request})
         return Response(serializer.data)
 
     @extend_schema(
@@ -72,13 +73,19 @@ class VueDetailTontine(APIView):
         summary="Détail d'une tontine",
         description="Retourne les détails d'une tontine. Accessible uniquement si vous êtes membre de cette tontine. Test d'isolation : utilisateur d'une autre tontine reçoit 404.",
         responses={
-            200: TontineSerializer,
+            200: DetailTontineSerializer,
             404: {"description": "Tontine non trouvée ou utilisateur non membre"},
         }
     )
     def get(self, request, pk):
-        tontine = get_object_or_404(Tontine.objects.filter(adhesions__utilisateur=request.user), pk=pk)
-        return Response(TontineSerializer(tontine).data)
+        detail = obtenir_detail_tontine(request.user, pk)
+        if detail is None:
+            return Response({"detail": "Tontine introuvable."}, status=status.HTTP_404_NOT_FOUND)
+
+        tontine = detail.pop("tontine")
+        donnees = TontineSerializer(tontine, context={"request": request}).data
+        donnees.update(detail)
+        return Response(DetailTontineSerializer(donnees).data)
 
 
 class VueInvitationTontine(APIView):
@@ -130,6 +137,38 @@ class VueRejoindreTontine(APIView):
         except ValueError as erreur:
             return Response({"erreur": str(erreur)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(AdhesionSerializer(adhesion).data, status=status.HTTP_200_OK)
+
+
+class VueApercuInvitation(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [AnonRateThrottle]
+
+    @extend_schema(
+        summary="Prévisualiser une invitation",
+        description="Retourne uniquement les informations générales d'une invitation active, sans données personnelles des membres.",
+        responses={
+            200: ApercuInvitationSerializer,
+            404: {"description": "Invitation introuvable, expirée ou déjà utilisée"},
+        },
+    )
+    def get(self, request, jeton):
+        invitation = Invitation.objects.select_related("tontine").filter(
+            jeton=jeton,
+            expire_le__gt=timezone.now(),
+        ).first()
+        if invitation is None or (
+            invitation.usage_unique and invitation.utilise_par_id is not None
+        ):
+            return Response({"erreur": "Invitation introuvable ou expirée."}, status=status.HTTP_404_NOT_FOUND)
+
+        tontine = invitation.tontine
+        donnees = {
+            "nom_tontine": tontine.nom,
+            "montant_cotisation": tontine.montant_cotisation,
+            "frequence": tontine.frequence,
+            "offre": tontine.offre,
+        }
+        return Response(ApercuInvitationSerializer(donnees).data)
 
 
 class VueChangerRoleMembre(APIView):

@@ -64,6 +64,7 @@ class Paiement(models.Model):
     cotisation = models.ForeignKey(Cotisation, on_delete=models.PROTECT, related_name="paiements")
     montant = models.IntegerField()
     mode = models.CharField(max_length=30, choices=Mode.choices, default=Mode.CASH)
+    cle_idempotence = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     reference_transaction = models.CharField(max_length=120, unique=True)
     enregistre_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="paiements_enregistres")
     date = models.DateTimeField(auto_now_add=True)
@@ -82,6 +83,7 @@ class Paiement(models.Model):
                 ancien.cotisation_id != self.cotisation_id
                 or ancien.montant != self.montant
                 or ancien.mode != self.mode
+                or ancien.cle_idempotence != self.cle_idempotence
                 or ancien.reference_transaction != self.reference_transaction
                 or ancien.enregistre_par_id != self.enregistre_par_id
                 or ancien.code_verification != self.code_verification

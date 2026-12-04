@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Relevé des cotisations — {{ tontine.nom }}</title>
+    <style>
+      body {
+        color: #181818;
+        font: 14px Arial, sans-serif;
+        margin: 32px auto;
+        max-width: 1100px;
+      }
+
+      h1 {
+        margin-bottom: 4px;
+      }
+
+      .aide {
+        color: #555;
+        margin: 0 0 24px;
+      }
+
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+
+      th,
+      td {
+        border: 1px solid #bbb;
+        padding: 8px;
+        text-align: left;
+      }
+
+      th {
+        background: #eee;
+      }
+
+      .montant {
+        text-align: right;
+        white-space: nowrap;
+      }
+
+      @page {
+        size: landscape;
+        margin: 12mm;
+      }
+
+      @media print {
+        body {
+          margin: 0;
+          max-width: none;
+        }
+
+        .aide {
+          display: none;
+        }
+
+        thead {
+          display: table-header-group;
+        }
+
+        tr {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Relevé des cotisations</h1>
+      <p><strong>{{ tontine.nom }}</strong></p>
+      <p class="aide">Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF » pour télécharger le relevé.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Cycle</th>
+            <th>Échéance</th>
+            <th>Membre</th>
+            <th>Rôle</th>
+            <th>Mains</th>
+            <th class="montant">Dû (FCFA)</th>
+            <th class="montant">Payé (FCFA)</th>
+            <th>Statut</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ligne in lignes %}
+            <tr>
+              <td>{{ ligne.cycle }}</td>
+              <td>{{ ligne.echeance|date:"d/m/Y" }}</td>
+              <td>{{ ligne.membre }}</td>
+              <td>{{ ligne.role }}</td>
+              <td>{{ ligne.mains }}</td>
+              <td class="montant">{{ ligne.montant_du }}</td>
+              <td class="montant">{{ ligne.montant_paye }}</td>
+              <td>{{ ligne.statut }}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="8">Aucune cotisation à afficher.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </main>
+  </body>
+</html>

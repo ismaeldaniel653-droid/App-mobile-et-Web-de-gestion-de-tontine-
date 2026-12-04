@@ -103,8 +103,15 @@ REST_FRAMEWORK = {
 		"rest_framework.throttling.ScopedRateThrottle",
 	],
 	"DEFAULT_THROTTLE_RATES": {
+		"anon": "100/day",
+		"user": "1000/day",
 		"otp_demande": os.getenv("OTP_DEMANDE_IP_RATE", "20/hour"),
 		"otp_verification": os.getenv("OTP_VERIFICATION_IP_RATE", "30/minute"),
+		"export_comptable": "10/hour",
+		"couverture_simuler": "30/hour",
+		"couverture_declarer": "10/hour",
+		"couverture_ponctions": "30/hour",
+		"couverture_decider": "20/hour",
 	},
 	"DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
