@@ -1,5 +1,7 @@
 import time
+from urllib.parse import urlsplit
 
+from django.conf import settings
 from drf_spectacular.utils import OpenApiExample, extend_schema, inline_serializer
 from django.core.cache import cache
 from rest_framework import serializers, status
@@ -55,7 +57,10 @@ class VueDemanderCode(APIView):
         responses={
             200: inline_serializer(
                 name="ReponseDemandeCode",
-                fields={"statut": serializers.CharField()},
+                fields={
+                    "statut": serializers.CharField(),
+                    "code_test": serializers.CharField(required=False),
+                },
             ),
             400: inline_serializer(
                 name="ErreurDemandeCode",
@@ -66,7 +71,10 @@ class VueDemanderCode(APIView):
                 fields={"erreur": serializers.CharField()},
             ),
         },
-        description="Envoie un code de connexion par SMS au numero fourni. Limite par numero et adresse IP.",
+        description=(
+            "Envoie un code de connexion via la passerelle configuree. En mode "
+            "developpement local, le code peut etre retourne pour faciliter les tests."
+        ),
         examples=[
             OpenApiExample(
                 "Demande de code",
@@ -79,9 +87,19 @@ class VueDemanderCode(APIView):
         serializer = DemandeCodeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            demander_code(serializer.validated_data["telephone"])
+            code = demander_code(serializer.validated_data["telephone"])
         except ErreurAuthentification as erreur:
             return Response({"erreur": erreur.message}, status=erreur.statut_http)
+
+        adresse = request.META.get("REMOTE_ADDR")
+        hote = urlsplit(f"//{request.get_host()}").hostname
+        if (
+            settings.DEBUG
+            and settings.OTP_RETOURNER_CODE_TEST
+            and adresse in {"127.0.0.1", "::1"}
+            and hote in {"localhost", "127.0.0.1", "::1"}
+        ):
+            return Response({"statut": "code_test", "code_test": code})
         return Response({"statut": "code_envoye"})
 
 

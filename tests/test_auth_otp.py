@@ -19,6 +19,7 @@ class PasserelleSmsFaux:
 @pytest.fixture(autouse=True)
 def configurer_passerelle_sms(settings):
     settings.PASSERELLE_SMS = "tests.test_auth_otp.PasserelleSmsFaux"
+    settings.OTP_RETOURNER_CODE_TEST = False
     PasserelleSmsFaux.derniers_codes.clear()
 
 

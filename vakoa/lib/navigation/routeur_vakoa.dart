@@ -5,8 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../api/stockage_jetons.dart';
 import '../ecrans/ecran_accueil.dart';
 import '../ecrans/ecran_connexion.dart';
+import '../ecrans/ecran_creation_tontine.dart';
+import '../ecrans/ecran_gestion_membres.dart';
 import '../ecrans/ecran_detail_tontine.dart';
 import '../ecrans/ecran_personnalisation.dart';
+import '../ecrans/ecran_rejoindre_tontine.dart';
+import '../ecrans/ecran_saisir_invitation.dart';
 import '../ecrans/ecran_tontines.dart';
 import '../ecrans/ecran_encaissement.dart';
 import '../ecrans/ecran_verifier_recu.dart';
@@ -44,12 +48,45 @@ final routeurVakoaProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/connexion',
         name: 'connexion',
-        builder: (context, state) => const EcranConnexion(),
+        builder: (context, state) => EcranConnexion(
+          jetonInvitation: state.uri.queryParameters['invitation'],
+        ),
       ),
       GoRoute(
         path: '/tableau',
         name: 'tableau',
         builder: (context, state) => const EcranTontines(),
+      ),
+      GoRoute(
+        path: '/invitation',
+        name: 'saisir_invitation',
+        builder: (context, state) => const EcranSaisirInvitation(),
+      ),
+      GoRoute(
+        path: '/invitation/:jeton',
+        name: 'rejoindre_tontine',
+        builder: (context, state) =>
+            EcranRejoindreTontine(jeton: state.pathParameters['jeton'] ?? ''),
+      ),
+      GoRoute(
+        path: '/tontines/nouvelle',
+        name: 'creation_tontine',
+        builder: (context, state) => const EcranCreationTontine(),
+      ),
+      GoRoute(
+        path: '/tontines/:identifiant/membres',
+        name: 'gestion_membres',
+        builder: (context, state) {
+          final identifiant = int.tryParse(
+            state.pathParameters['identifiant'] ?? '',
+          );
+          if (identifiant == null || identifiant <= 0) {
+            return const Scaffold(
+              body: Center(child: Text('Identifiant de tontine invalide.')),
+            );
+          }
+          return EcranGestionMembres(identifiantTontine: identifiant);
+        },
       ),
       GoRoute(
         path: '/tontines/:identifiant',

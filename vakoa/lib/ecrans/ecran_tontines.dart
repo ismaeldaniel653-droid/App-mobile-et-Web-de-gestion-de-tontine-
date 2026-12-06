@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/client_api.dart';
+import '../api/cache_lecture_seule.dart';
 import '../api/stockage_jetons.dart';
 import '../application/theme_vakoa.dart';
 
@@ -16,6 +17,7 @@ class EcranTontines extends ConsumerStatefulWidget {
 
 class _EcranTontinesState extends ConsumerState<EcranTontines> {
   late Future<List<Map<String, dynamic>>> _chargement;
+  bool _horsLigne = false;
 
   @override
   void initState() {
@@ -24,32 +26,49 @@ class _EcranTontinesState extends ConsumerState<EcranTontines> {
   }
 
   Future<List<Map<String, dynamic>>> _chargerTontines() async {
-    final reponse = await ref
-        .read(clientApiProvider)
-        .dio
-        .get<List<dynamic>>('tontines/');
-    final donnees = reponse.data;
-    if (donnees == null) {
-      throw const FormatException(
-        'Le serveur a renvoyé une liste vide invalide.',
-      );
+    try {
+      final reponse = await ref
+          .read(clientApiProvider)
+          .dio
+          .get<List<dynamic>>('tontines/');
+      final donnees = reponse.data;
+      if (donnees == null) {
+        throw const FormatException(
+          'Le serveur a renvoyé une liste vide invalide.',
+        );
+      }
+      final tontines = donnees
+          .map((element) {
+            if (element is! Map) {
+              throw const FormatException('Une tontine reçue est invalide.');
+            }
+            return Map<String, dynamic>.from(element);
+          })
+          .toList(growable: false);
+      await ref
+          .read(cacheLectureSeuleProvider)
+          .enregistrerListeTontines(tontines);
+      _horsLigne = false;
+      return tontines;
+    } on DioException catch (erreur) {
+      if (erreur.response != null) rethrow;
+      final tontines = await ref
+          .read(cacheLectureSeuleProvider)
+          .lireListeTontines();
+      if (tontines == null) rethrow;
+      _horsLigne = true;
+      return tontines;
     }
-    return donnees
-        .map((element) {
-          if (element is! Map) {
-            throw const FormatException('Une tontine reçue est invalide.');
-          }
-          return Map<String, dynamic>.from(element);
-        })
-        .toList(growable: false);
   }
 
   void _recharger() {
+    _horsLigne = false;
     setState(() => _chargement = _chargerTontines());
   }
 
   Future<void> _deconnecter() async {
     try {
+      await ref.read(cacheLectureSeuleProvider).effacerDonneesUtilisateur();
       await ref.read(stockageJetonsProvider).effacerJetons();
       if (mounted) context.go('/');
     } catch (erreur) {
@@ -83,6 +102,18 @@ class _EcranTontinesState extends ConsumerState<EcranTontines> {
       appBar: AppBar(
         title: const Text('Mes tontines'),
         actions: [
+          if (!_horsLigne)
+            IconButton(
+              tooltip: 'Rejoindre une tontine',
+              onPressed: () => context.push('/invitation'),
+              icon: const Icon(Icons.link),
+            ),
+          if (!_horsLigne)
+            IconButton(
+              tooltip: 'Créer une tontine',
+              onPressed: () => context.push('/tontines/nouvelle'),
+              icon: const Icon(Icons.add),
+            ),
           IconButton(
             tooltip: 'Déconnexion',
             onPressed: _deconnecter,
@@ -151,6 +182,7 @@ class _EcranTontinesState extends ConsumerState<EcranTontines> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.all(24),
                   children: [
+                    if (_horsLigne) const _BandeauHorsLigne(),
                     const SizedBox(height: 110),
                     Icon(
                       Icons.groups_2_outlined,
@@ -168,6 +200,20 @@ class _EcranTontinesState extends ConsumerState<EcranTontines> {
                       'Demandez au président un lien d’invitation pour rejoindre votre groupe.',
                       textAlign: TextAlign.center,
                     ),
+                    if (!_horsLigne) ...[
+                      const SizedBox(height: 18),
+                      FilledButton.icon(
+                        onPressed: () => context.push('/tontines/nouvelle'),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Créer une tontine'),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: () => context.push('/invitation'),
+                        icon: const Icon(Icons.link),
+                        label: const Text('Saisir un jeton d’invitation'),
+                      ),
+                    ],
                   ],
                 );
               }
@@ -176,6 +222,10 @@ class _EcranTontinesState extends ConsumerState<EcranTontines> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
                 children: [
+                  if (_horsLigne) ...[
+                    const _BandeauHorsLigne(),
+                    const SizedBox(height: 12),
+                  ],
                   Text(
                     'Les groupes auxquels vous participez',
                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -198,6 +248,30 @@ class _EcranTontinesState extends ConsumerState<EcranTontines> {
               );
             },
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BandeauHorsLigne extends StatelessWidget {
+  const _BandeauHorsLigne();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Card(
+      child: Padding(
+        padding: EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Icon(Icons.cloud_off_outlined),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Hors ligne : données enregistrées en lecture seule.',
+              ),
+            ),
+          ],
         ),
       ),
     );

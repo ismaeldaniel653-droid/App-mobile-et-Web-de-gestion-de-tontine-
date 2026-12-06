@@ -135,6 +135,7 @@ OTP_DUREE_MINUTES = int(os.getenv("OTP_DUREE_MINUTES", "5"))
 OTP_MAX_ESSAIS = int(os.getenv("OTP_MAX_ESSAIS", "5"))
 OTP_MAX_ENVOIS = int(os.getenv("OTP_MAX_ENVOIS", "5"))
 OTP_FENETRE_ENVOIS_SECONDES = int(os.getenv("OTP_FENETRE_ENVOIS_SECONDES", "3600"))
+OTP_RETOURNER_CODE_TEST = False
 PASSERELLE_SMS = os.getenv(
 	"PASSERELLE_SMS", "apps.utilisateurs.passerelle_sms.PasserelleSmsConsole"
 )

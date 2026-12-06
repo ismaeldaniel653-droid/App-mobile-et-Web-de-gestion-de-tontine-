@@ -35,7 +35,7 @@ def demander_code(telephone):
         expiration=maintenant + timedelta(minutes=settings.OTP_DUREE_MINUTES),
     )
     creer_passerelle_sms().envoyer_code(telephone, code)
-    return otp
+    return code
 
 
 def verifier_code(telephone, code, version_consentement, type_consentement):

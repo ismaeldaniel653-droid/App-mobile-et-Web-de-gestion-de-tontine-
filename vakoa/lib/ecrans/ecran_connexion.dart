@@ -7,7 +7,9 @@ import '../api/client_api.dart';
 import '../api/stockage_jetons.dart';
 
 class EcranConnexion extends ConsumerStatefulWidget {
-  const EcranConnexion({super.key});
+  const EcranConnexion({this.jetonInvitation, super.key});
+
+  final String? jetonInvitation;
 
   @override
   ConsumerState<EcranConnexion> createState() => _EcranConnexionState();
@@ -40,15 +42,18 @@ class _EcranConnexionState extends ConsumerState<EcranConnexion> {
     try {
       final api = ref.read(clientApiProvider).dio;
       if (!_codeEnvoye) {
-        await api.post<Map<String, dynamic>>(
+        final reponse = await api.post<Map<String, dynamic>>(
           'auth/demander-code/',
           data: {'telephone': _telephone.text.trim()},
         );
         if (!mounted) return;
         setState(() {
           _codeEnvoye = true;
-          _confirmation =
-              'Un code de vérification vient d’être envoyé par SMS.';
+          final codeTest = reponse.data?['code_test'];
+          if (codeTest is String) _code.text = codeTest;
+          _confirmation = codeTest is String
+              ? 'Mode test local : aucun SMS ni WhatsApp envoyé. Le code est prérempli.'
+              : 'Un code de vérification a été demandé. Vérifiez vos messages.';
         });
         return;
       }
@@ -84,7 +89,32 @@ class _EcranConnexionState extends ConsumerState<EcranConnexion> {
       await ref
           .read(stockageJetonsProvider)
           .enregistrerJetons(acces: acces, rafraichissement: rafraichissement);
-      if (mounted) context.go('/tableau');
+      int? identifiantTontine;
+      if (widget.jetonInvitation != null) {
+        late final Response<Map<String, dynamic>> reponseAdhesion;
+        try {
+          reponseAdhesion = await api.post<Map<String, dynamic>>(
+            'tontines/rejoindre/',
+            data: {'jeton': widget.jetonInvitation},
+          );
+        } on DioException {
+          if (mounted) {
+            context.go(
+              '/invitation/${Uri.encodeComponent(widget.jetonInvitation!)}',
+            );
+          }
+          return;
+        }
+        final identifiant = reponseAdhesion.data?['tontine'];
+        if (identifiant is num) identifiantTontine = identifiant.toInt();
+      }
+      if (mounted) {
+        if (identifiantTontine != null) {
+          context.go('/tontines/$identifiantTontine');
+        } else {
+          context.go('/tableau');
+        }
+      }
     } on DioException catch (erreur) {
       if (mounted) setState(() => _erreur = _messageErreur(erreur));
     } on FormatException catch (erreur) {
@@ -145,7 +175,7 @@ class _EcranConnexionState extends ConsumerState<EcranConnexion> {
                 const SizedBox(height: 8),
                 Text(
                   _codeEnvoye
-                      ? 'Saisissez le code à 6 chiffres envoyé par SMS au ${_telephone.text}.'
+                      ? 'Saisissez le code à 6 chiffres envoyé au ${_telephone.text}.'
                       : 'Saisissez votre numéro pour recevoir un code de connexion par SMS.',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: Colors.white70,
@@ -186,7 +216,7 @@ class _EcranConnexionState extends ConsumerState<EcranConnexion> {
                       }
                     },
                     decoration: InputDecoration(
-                      labelText: 'Code reçu par SMS',
+                      labelText: 'Code de vérification',
                       hintText: '••••••',
                       counterText: '',
                       border: const OutlineInputBorder(),

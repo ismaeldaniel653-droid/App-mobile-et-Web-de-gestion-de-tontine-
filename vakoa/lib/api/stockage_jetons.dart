@@ -32,6 +32,21 @@ class StockageJetons {
     await stockage.delete(key: _cleJetonAcces);
     await stockage.delete(key: _cleJetonRafraichissement);
   }
+
+  Future<String?> lireDonneePrivee(String cle) {
+    return stockage.read(key: cle);
+  }
+
+  Future<void> enregistrerDonneePrivee(String cle, String valeur) {
+    return stockage.write(key: cle, value: valeur);
+  }
+
+  Future<void> effacerDonneesPriveesAvecPrefixe(String prefixe) async {
+    final donnees = await stockage.readAll();
+    for (final cle in donnees.keys.where((cle) => cle.startsWith(prefixe))) {
+      await stockage.delete(key: cle);
+    }
+  }
 }
 
 final stockageJetonsProvider = Provider<StockageJetons>((ref) {

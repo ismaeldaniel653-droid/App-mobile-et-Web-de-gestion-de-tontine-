@@ -11,6 +11,9 @@ Vakoa aide les groupes de tontine au Cameroun a organiser leurs cotisations et l
 5. Lancer l'API avec `python manage.py runserver`.
 
 La configuration locale est `config.settings.dev`. La passerelle SMS de developpement affiche un numero masque et le code dans la console ; ne pas l'utiliser en production.
+Avec `config.settings.dev`, le code est aussi retourne au navigateur uniquement pour une
+requete locale (`127.0.0.1` ou `::1`) afin de tester le parcours OTP sans SMS. Ce mode est
+desactive par defaut hors developpement et ne permet pas de recevoir de vrais messages.
 
 ## Verification
 

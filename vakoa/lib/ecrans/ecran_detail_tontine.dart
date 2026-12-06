@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/client_api.dart';
+import '../api/cache_lecture_seule.dart';
 import '../application/theme_vakoa.dart';
 
 class EcranDetailTontine extends ConsumerStatefulWidget {
@@ -18,6 +19,7 @@ class EcranDetailTontine extends ConsumerStatefulWidget {
 
 class _EcranDetailTontineState extends ConsumerState<EcranDetailTontine> {
   late Future<Map<String, dynamic>> _chargement;
+  bool _horsLigne = false;
 
   @override
   void initState() {
@@ -26,14 +28,28 @@ class _EcranDetailTontineState extends ConsumerState<EcranDetailTontine> {
   }
 
   Future<Map<String, dynamic>> _chargerDetail() async {
-    final reponse = await ref
-        .read(clientApiProvider)
-        .dio
-        .get<Map<String, dynamic>>('tontines/${widget.identifiant}/');
-    if (reponse.data == null) {
-      throw const FormatException('Le serveur a renvoyé un détail invalide.');
+    try {
+      final reponse = await ref
+          .read(clientApiProvider)
+          .dio
+          .get<Map<String, dynamic>>('tontines/${widget.identifiant}/');
+      if (reponse.data == null) {
+        throw const FormatException('Le serveur a renvoyé un détail invalide.');
+      }
+      await ref
+          .read(cacheLectureSeuleProvider)
+          .enregistrerDetailTontine(widget.identifiant, reponse.data!);
+      _horsLigne = false;
+      return reponse.data!;
+    } on DioException catch (erreur) {
+      if (erreur.response != null) rethrow;
+      final detail = await ref
+          .read(cacheLectureSeuleProvider)
+          .lireDetailTontine(widget.identifiant);
+      if (detail == null) rethrow;
+      _horsLigne = true;
+      return detail;
     }
-    return reponse.data!;
   }
 
   String _formaterMontant(dynamic valeur) {
@@ -134,7 +150,38 @@ class _EcranDetailTontineState extends ConsumerState<EcranDetailTontine> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
       children: [
-        if (role == 'tresorier' || role == 'membre') ...[
+        if (_horsLigne) ...[
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Icon(Icons.cloud_off_outlined),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Hors ligne : détail enregistré en lecture seule.',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (!_horsLigne && role == 'president') ...[
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () =>
+                  context.push('/tontines/${widget.identifiant}/membres'),
+              icon: const Icon(Icons.group_add_outlined),
+              label: const Text('Membres et invitations'),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (!_horsLigne && (role == 'tresorier' || role == 'membre')) ...[
           Row(
             children: [
               if (role == 'tresorier')

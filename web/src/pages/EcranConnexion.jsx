@@ -37,9 +37,16 @@ export default function EcranConnexion({ jetonInvitation }) {
 
     try {
       if (!codeEnvoye) {
-        await clientApi.post("/auth/demander-code/", { telephone });
+        const { data } = await clientApi.post("/auth/demander-code/", { telephone });
         setCodeEnvoye(true);
-        setConfirmation("Un code de vérification vient d’être envoyé par SMS.");
+        if (data.code_test) {
+          setCode(data.code_test);
+          setConfirmation(
+            "Mode test local : aucun SMS ni WhatsApp n’a été envoyé. Le code de test est prérempli."
+          );
+        } else {
+          setConfirmation("Un code de vérification a été demandé. Vérifiez vos messages.");
+        }
         return;
       }
 
@@ -96,7 +103,7 @@ export default function EcranConnexion({ jetonInvitation }) {
       {codeEnvoye && (
         <>
           <label className="block text-sm font-semibold text-texte" htmlFor="code">
-            Code reçu par SMS
+            Code de vérification
             <input
               id="code"
               name="code"
@@ -151,15 +158,13 @@ export default function EcranConnexion({ jetonInvitation }) {
         </p>
       )}
 
-      {!confirmation && (
-        <button
-          type="submit"
-          disabled={chargement || (codeEnvoye && (code.length !== 6 || !consentementAccepte))}
-          className="w-full rounded-xl bg-gradient-to-br from-accent-clair to-accent px-5 py-3.5 font-extrabold text-noir transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {chargement ? "Veuillez patienter…" : codeEnvoye ? "Vérifier le code" : "Recevoir un code"}
-        </button>
-      )}
+      <button
+        type="submit"
+        disabled={chargement || (codeEnvoye && (code.length !== 6 || !consentementAccepte))}
+        className="w-full rounded-xl bg-gradient-to-br from-accent-clair to-accent px-5 py-3.5 font-extrabold text-noir transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {chargement ? "Veuillez patienter…" : codeEnvoye ? "Vérifier le code" : "Recevoir un code"}
+      </button>
 
       <p className="text-center text-xs leading-5 text-texte-faible">
         Le code expire après 5 minutes. Vakoa ne vous demandera jamais votre mot de passe.

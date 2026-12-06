@@ -72,6 +72,60 @@ def test_code_valide_cree_utilisateur_consentement_et_jetons(client_api, passere
 
 
 @pytest.mark.django_db
+def test_code_de_test_est_retourne_uniquement_en_mode_developpement_local(
+    client_api,
+    passerelle_sms,
+    settings,
+):
+    settings.DEBUG = True
+    settings.OTP_RETOURNER_CODE_TEST = True
+    client_api.defaults["HTTP_HOST"] = "127.0.0.1"
+
+    reponse = demander_code(client_api)
+
+    assert reponse.status_code == 200
+    assert reponse.data["statut"] == "code_test"
+    assert reponse.data["code_test"] == passerelle_sms.envoyer_code.call_args.args[1]
+
+
+@pytest.mark.django_db
+def test_code_de_test_n_est_pas_retourne_a_une_adresse_distante(
+    client_api,
+    passerelle_sms,
+    settings,
+):
+    settings.DEBUG = True
+    settings.OTP_RETOURNER_CODE_TEST = True
+    client_api.defaults["REMOTE_ADDR"] = "203.0.113.10"
+
+    reponse = demander_code(client_api)
+
+    assert reponse.status_code == 200
+    assert reponse.data == {"statut": "code_envoye"}
+
+
+@pytest.mark.django_db
+def test_code_de_test_n_est_pas_retourne_pour_un_hote_distant(
+    client_api,
+    passerelle_sms,
+    settings,
+):
+    settings.DEBUG = True
+    settings.OTP_RETOURNER_CODE_TEST = True
+    settings.ALLOWED_HOSTS = [
+        *settings.ALLOWED_HOSTS,
+        "site-externe.example",
+    ]
+    client_api.defaults["HTTP_HOST"] = "site-externe.example"
+
+    reponse = demander_code(client_api)
+
+    assert reponse.status_code == 200
+    assert reponse.data == {"statut": "code_envoye"}
+    assert "code_test" not in reponse.data
+
+
+@pytest.mark.django_db
 def test_code_incorrect_incremente_les_tentatives(client_api, passerelle_sms):
     demander_code(client_api)
 
