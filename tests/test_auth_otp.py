@@ -140,3 +140,22 @@ def test_demande_code_avec_trop_de_demandes(client, settings):
     assert premiere_demande.status_code == 200
     assert deuxieme_demande.status_code == 429
     assert deuxieme_demande.json() == {"erreur": "Trop de demandes. Reessayez plus tard."}
+
+
+@pytest.mark.django_db
+def test_mode_demo_refuse_les_numeros_non_autorises(client, settings):
+    settings.OTP_MODE_DEMO = True
+    settings.OTP_TELEPHONES_DEMO = ("+237690000006",)
+    telephone_non_autorise = "+237690000007"
+
+    reponse = client.post(
+        reverse("demander_code"),
+        {"telephone": telephone_non_autorise},
+        format="json",
+    )
+
+    assert reponse.status_code == 403
+    assert reponse.json() == {
+        "erreur": "Ce numero n'est pas autorise pour la demo privee."
+    }
+    assert not CodeOtp.objects.filter(telephone=telephone_non_autorise).exists()

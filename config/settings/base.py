@@ -70,6 +70,9 @@ if os.getenv("DB_ENGINE", "sqlite").lower() == "postgresql":
 			"PASSWORD": os.getenv("POSTGRES_PASSWORD", "vakoa_dev"),
 			"HOST": os.getenv("POSTGRES_HOST", "localhost"),
 			"PORT": os.getenv("POSTGRES_PORT", "5432"),
+			"OPTIONS": {
+				"sslmode": os.getenv("POSTGRES_SSLMODE", "prefer"),
+			},
 		}
 	}
 else:
@@ -136,6 +139,17 @@ OTP_MAX_ESSAIS = int(os.getenv("OTP_MAX_ESSAIS", "5"))
 OTP_MAX_ENVOIS = int(os.getenv("OTP_MAX_ENVOIS", "5"))
 OTP_FENETRE_ENVOIS_SECONDES = int(os.getenv("OTP_FENETRE_ENVOIS_SECONDES", "3600"))
 OTP_RETOURNER_CODE_TEST = False
+OTP_MODE_DEMO = os.getenv("OTP_MODE_DEMO", "false").strip().lower() in {
+	"1",
+	"true",
+	"yes",
+	"oui",
+}
+OTP_TELEPHONES_DEMO = tuple(
+	telephone.strip()
+	for telephone in os.getenv("OTP_TELEPHONES_DEMO", "").split(",")
+	if telephone.strip()
+)
 PASSERELLE_SMS = os.getenv(
 	"PASSERELLE_SMS", "apps.utilisateurs.passerelle_sms.PasserelleSmsConsole"
 )

@@ -22,6 +22,12 @@ def creer_passerelle_sms():
 
 
 def demander_code(telephone):
+    if settings.OTP_MODE_DEMO and telephone not in settings.OTP_TELEPHONES_DEMO:
+        raise ErreurAuthentification(
+            "Ce numero n'est pas autorise pour la demo privee.",
+            403,
+        )
+
     maintenant = timezone.now()
     debut_fenetre = maintenant - timedelta(seconds=settings.OTP_FENETRE_ENVOIS_SECONDES)
     nombre_envois = CodeOtp.objects.filter(telephone=telephone, cree_le__gte=debut_fenetre).count()

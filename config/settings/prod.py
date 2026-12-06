@@ -10,9 +10,13 @@ if not SECRET_KEY or SECRET_KEY in {
 }:
 	raise ImproperlyConfigured("DJANGO_SECRET_KEY doit etre defini avec une valeur secrete en production.")
 
-if PASSERELLE_SMS == "apps.utilisateurs.passerelle_sms.PasserelleSmsConsole":
+if PASSERELLE_SMS == "apps.utilisateurs.passerelle_sms.PasserelleSmsConsole" and not OTP_MODE_DEMO:
 	raise ImproperlyConfigured(
 		"Une passerelle de messagerie reelle doit etre configuree en production."
+	)
+if OTP_MODE_DEMO and not OTP_TELEPHONES_DEMO:
+	raise ImproperlyConfigured(
+		"OTP_TELEPHONES_DEMO doit contenir au moins un numero pour la demo privee."
 	)
 
 DEBUG = False

@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: vakoa-api-demo
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python manage.py migrate && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
+    healthCheckPath: /api/sante/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.14
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.prod
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_ALLOWED_HOSTS
+        sync: false
+      - key: DB_ENGINE
+        value: postgresql
+      - key: POSTGRES_DB
+        sync: false
+      - key: POSTGRES_USER
+        sync: false
+      - key: POSTGRES_PASSWORD
+        sync: false
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_PORT
+        value: "5432"
+      - key: POSTGRES_SSLMODE
+        value: require
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://placeholder.pages.dev
+      - key: OTP_MODE_DEMO
+        value: "true"
+      - key: OTP_TELEPHONES_DEMO
+        sync: false
+      - key: PASSERELLE_SMS
+        value: apps.utilisateurs.passerelle_sms.PasserelleSmsConsole
