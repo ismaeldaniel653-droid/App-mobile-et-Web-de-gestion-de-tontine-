@@ -45,7 +45,9 @@ export default function EcranConnexion({ jetonInvitation }) {
             "Mode test local : aucun SMS ni WhatsApp n’a été envoyé. Le code de test est prérempli."
           );
         } else {
-          setConfirmation("Un code de vérification a été demandé. Vérifiez vos messages.");
+          setConfirmation(
+            "Demande acceptée. Si la démo privée est activée, aucun SMS ni WhatsApp n’est envoyé : le code apparaît dans les journaux Runtime de l’API Render."
+          );
         }
         return;
       }
