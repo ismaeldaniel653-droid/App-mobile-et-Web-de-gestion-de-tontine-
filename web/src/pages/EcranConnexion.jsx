@@ -42,7 +42,7 @@ export default function EcranConnexion({ jetonInvitation }) {
         if (data.code_test) {
           setCode(data.code_test);
           setConfirmation(
-            "Mode test local : aucun SMS ni WhatsApp n’a été envoyé. Le code de test est prérempli."
+            `Code de démonstration local : ${data.code_test}. Aucun SMS ni WhatsApp n’a été envoyé.`
           );
         } else {
           setConfirmation(

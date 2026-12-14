@@ -10,4 +10,4 @@ class PasserelleSms(ABC):
 class PasserelleSmsConsole(PasserelleSms):
     def envoyer_code(self, telephone, code):
         telephone_masque = f"{telephone[:4]}***{telephone[-2:]}"
-        print(f"Code de connexion pour {telephone_masque} : {code}")
+        print(f"Code de connexion pour {telephone_masque} : {code}", flush=True)

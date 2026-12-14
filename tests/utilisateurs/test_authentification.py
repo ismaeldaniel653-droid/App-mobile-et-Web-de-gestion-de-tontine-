@@ -89,6 +89,25 @@ def test_code_de_test_est_retourne_uniquement_en_mode_developpement_local(
 
 
 @pytest.mark.django_db
+def test_code_de_test_est_retourne_a_l_emulateur_android_local(
+    client_api,
+    passerelle_sms,
+    settings,
+):
+    settings.DEBUG = True
+    settings.OTP_RETOURNER_CODE_TEST = True
+    settings.ALLOWED_HOSTS = [*settings.ALLOWED_HOSTS, "10.0.2.2"]
+    client_api.defaults["REMOTE_ADDR"] = "10.0.2.15"
+    client_api.defaults["HTTP_HOST"] = "10.0.2.2"
+
+    reponse = demander_code(client_api)
+
+    assert reponse.status_code == 200
+    assert reponse.data["statut"] == "code_test"
+    assert reponse.data["code_test"] == passerelle_sms.envoyer_code.call_args.args[1]
+
+
+@pytest.mark.django_db
 def test_code_de_test_n_est_pas_retourne_a_une_adresse_distante(
     client_api,
     passerelle_sms,

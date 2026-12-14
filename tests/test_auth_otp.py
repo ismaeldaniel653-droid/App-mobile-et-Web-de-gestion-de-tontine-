@@ -7,6 +7,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.utilisateurs.models import CodeOtp
+from apps.utilisateurs.passerelle_sms import PasserelleSmsConsole
 
 
 class PasserelleSmsFaux:
@@ -14,6 +15,12 @@ class PasserelleSmsFaux:
 
     def envoyer_code(self, telephone, code):
         self.__class__.derniers_codes[telephone] = code
+
+
+def test_passerelle_console_affiche_le_code_otp(capsys):
+    PasserelleSmsConsole().envoyer_code("+237690000001", "123456")
+
+    assert capsys.readouterr().out == "Code de connexion pour +237***01 : 123456\n"
 
 
 @pytest.fixture(autouse=True)

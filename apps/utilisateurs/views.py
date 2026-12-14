@@ -93,11 +93,15 @@ class VueDemanderCode(APIView):
 
         adresse = request.META.get("REMOTE_ADDR")
         hote = urlsplit(f"//{request.get_host()}").hostname
+        requete_locale = (
+            adresse in {"127.0.0.1", "::1"}
+            and hote in {"localhost", "127.0.0.1", "::1"}
+        )
+        requete_emulateur_android = adresse == "10.0.2.15" and hote == "10.0.2.2"
         if (
             settings.DEBUG
             and settings.OTP_RETOURNER_CODE_TEST
-            and adresse in {"127.0.0.1", "::1"}
-            and hote in {"localhost", "127.0.0.1", "::1"}
+            and (requete_locale or requete_emulateur_android)
         ):
             return Response({"statut": "code_test", "code_test": code})
         return Response({"statut": "code_envoye"})

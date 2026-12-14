@@ -52,7 +52,7 @@ class _EcranConnexionState extends ConsumerState<EcranConnexion> {
           final codeTest = reponse.data?['code_test'];
           if (codeTest is String) _code.text = codeTest;
           _confirmation = codeTest is String
-              ? 'Mode test local : aucun SMS ni WhatsApp envoyé. Le code est prérempli.'
+              ? 'Code de démonstration local : $codeTest. Aucun SMS ni WhatsApp envoyé.'
               : 'Un code de vérification a été demandé. Vérifiez vos messages.';
         });
         return;
