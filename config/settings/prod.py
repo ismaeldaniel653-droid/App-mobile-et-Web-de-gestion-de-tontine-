@@ -23,6 +23,7 @@ if OTP_MODE_DEMO and not OTP_TELEPHONES_DEMO:
 DEBUG = False
 OTP_RETOURNER_CODE_TEST = False
 SECURE_SSL_REDIRECT = True
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
@@ -42,6 +43,5 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 # --- DEMO AVEC TON CONTACT ---
-# Si tu oublies de mettre la variable sur Render, ton numero sera utilise par defaut
-OTP_MODE_DEMO = os.getenv("OTP_MODE_DEMO", "True") == "True"
+OTP_MODE_DEMO = os.getenv("OTP_MODE_DEMO", "True").lower() == "true"
 OTP_TELEPHONES_DEMO = os.getenv("OTP_TELEPHONES_DEMO", "+237682284695")
