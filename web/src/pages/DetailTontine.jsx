@@ -238,7 +238,7 @@ export default function DetailTontine() {
     setInvitationEnCours(true);
     try {
       const { data: invitation } = await clientApi.post(
-        `/tontines/${id}/invitations/`,
+     `/tontines/${id}/inviter/`,
         { role_propose: "membre" }
       );
       const jeton = invitation.jeton || invitation.token || invitation.id;
