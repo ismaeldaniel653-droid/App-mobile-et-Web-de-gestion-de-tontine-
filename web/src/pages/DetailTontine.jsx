@@ -42,6 +42,11 @@ export default function DetailTontine() {
   const [erreurDecision, setErreurDecision] = useState("");
   const [ponctionEnCours, setPonctionEnCours] = useState(null);
   const [declarationEnCours, setDeclarationEnCours] = useState(false);
+  // --- INVITATION ---
+  const [lienInvitation, setLienInvitation] = useState("");
+  const [invitationEnCours, setInvitationEnCours] = useState(false);
+  const [erreurInvitation, setErreurInvitation] = useState("");
+
   useEffect(() => {
     const actualiserEtat = () => setEnLigne(navigator.onLine);
     window.addEventListener("online", actualiserEtat);
@@ -123,7 +128,6 @@ export default function DetailTontine() {
       return;
     }
     fenetre.opener = null;
-
     try {
       const { data: contenu } = await clientApi.get(
         `/tontines/${id}/export/cotisations/imprimer/`,
@@ -229,6 +233,29 @@ export default function DetailTontine() {
     }
   }
 
+  async function creerInvitation() {
+    setErreurInvitation("");
+    setInvitationEnCours(true);
+    try {
+      const { data: invitation } = await clientApi.post(
+        `/tontines/${id}/invitations/`,
+        { role_propose: "membre" }
+      );
+      const jeton = invitation.jeton || invitation.token || invitation.id;
+      const lien = `${window.location.origin}/rejoindre/${jeton}`;
+      setLienInvitation(lien);
+      try {
+        await navigator.clipboard.writeText(lien);
+      } catch {}
+    } catch (erreur) {
+      setErreurInvitation(
+        erreur.response?.data?.erreur || "Impossible de créer le lien d'invitation."
+      );
+    } finally {
+      setInvitationEnCours(false);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-noir text-texte">
       <div className="mx-auto max-w-7xl px-5 py-8 md:px-8">
@@ -251,6 +278,16 @@ export default function DetailTontine() {
           <Link to="/verifier-recu" className="rounded-lg border border-bordure-claire px-3 py-2 text-xs font-semibold text-texte-doux hover:border-accent/50 hover:text-accent">
             Vérifier un reçu
           </Link>
+          {data.role_utilisateur === "president" && (
+            <button
+              type="button"
+              onClick={creerInvitation}
+              disabled={invitationEnCours}
+              className="rounded-lg bg-accent px-3 py-2 text-xs font-bold text-noir disabled:opacity-50"
+            >
+              {invitationEnCours ? "Création…" : "Créer un lien d'invitation"}
+            </button>
+          )}
           {peutExporter && (
             <>
               <button type="button" onClick={exporterCotisations} className="rounded-lg border border-accent/40 px-3 py-2 text-xs font-semibold text-accent hover:bg-accent/10">
@@ -262,6 +299,24 @@ export default function DetailTontine() {
             </>
           )}
         </header>
+
+        {data.role_utilisateur === "president" && (
+          <div className="mt-4 rounded-xl border border-accent/40 bg-accent/10 p-4">
+            <p className="text-sm font-bold">Partager la tontine</p>
+            <p className="mt-1 text-xs text-texte-doux">
+              Ne partage plus /tontines/{id}, ça bloque les autres. Partage le lien d'invitation.
+            </p>
+            {lienInvitation ? (
+              <>
+                <p className="mt-3 break-all rounded-lg bg-noir px-3 py-2 text-xs">{lienInvitation}</p>
+                <p className="mt-2 text-xs text-green-300">Lien copié ! Envoie-le sur WhatsApp.</p>
+              </>
+            ) : (
+              <p className="mt-2 text-xs text-texte-doux">Clique sur "Créer un lien d'invitation" pour générer le lien.</p>
+            )}
+            {erreurInvitation && <p role="alert" className="mt-2 text-xs text-red-300">{erreurInvitation}</p>}
+          </div>
+        )}
 
         <section className="py-8">
           {erreurExport && <p role="alert" className="mb-5 rounded-xl border border-danger/40 bg-danger/10 p-4 text-sm text-red-300">{erreurExport}</p>}
