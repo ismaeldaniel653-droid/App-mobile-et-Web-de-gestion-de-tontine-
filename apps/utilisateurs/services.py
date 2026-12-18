@@ -9,17 +9,14 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import CodeOtp, Consentement, Utilisateur
 
-
 class ErreurAuthentification(Exception):
     def __init__(self, message, statut_http=400):
         self.message = message
         self.statut_http = statut_http
         super().__init__(message)
 
-
 def creer_passerelle_sms():
     return import_string(settings.PASSERELLE_SMS)()
-
 
 def demander_code(telephone):
     if settings.OTP_MODE_DEMO and telephone not in settings.OTP_TELEPHONES_DEMO:
@@ -34,7 +31,15 @@ def demander_code(telephone):
     if nombre_envois >= settings.OTP_MAX_ENVOIS:
         raise ErreurAuthentification("Trop de demandes. Reessayez plus tard.", 429)
 
-    code = f"{secrets.randbelow(1_000_000):06d}"
+    # --- CODE FIXE POUR LA DEMO BTS ---
+    # Pour ton numero de presentation, le code est toujours 123456
+    # Comme ca, pas besoin d'aller dans Render le jour du BTS
+    if telephone == "+237682284695":
+        code = "123456"
+    else:
+        code = f"{secrets.randbelow(1_000_000):06d}"
+    # --- FIN CODE FIXE DEMO ---
+
     otp = CodeOtp.objects.create(
         telephone=telephone,
         code_hash=make_password(code),
@@ -42,7 +47,6 @@ def demander_code(telephone):
     )
     creer_passerelle_sms().envoyer_code(telephone, code)
     return code
-
 
 def verifier_code(telephone, code, version_consentement, type_consentement):
     otp = CodeOtp.objects.filter(telephone=telephone, utilise=False).order_by("-expiration").first()
