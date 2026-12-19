@@ -1,7 +1,6 @@
 from django.contrib import admin
-from django.contrib.auth.admin import UserAdmin
 from apps.utilisateurs.models import Utilisateur, CodeOtp, Consentement
-admin.site.register(Utilisateur, UserAdmin)
+admin.site.register(Utilisateur)
 admin.site.register(CodeOtp)
 admin.site.register(Consentement)
 from django.http import HttpResponse
