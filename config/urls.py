@@ -1,4 +1,9 @@
 from django.contrib import admin
+from django.contrib.auth.admin import UserAdmin
+from apps.utilisateurs.models import Utilisateur, CodeOtp, Consentement
+admin.site.register(Utilisateur, UserAdmin)
+admin.site.register(CodeOtp)
+admin.site.register(Consentement)
 from django.http import HttpResponse
 from django.urls import include, path
 from drf_spectacular.utils import extend_schema, inline_serializer
