@@ -1,4 +1,29 @@
 from django.contrib import admin
-from .models import Utilisateur
+from django.contrib.auth.admin import UserAdmin
+from .models import Utilisateur, CodeOtp, Consentement
 
-admin.site.register(Utilisateur)
+@admin.register(Utilisateur)
+class UtilisateurAdmin(UserAdmin):
+    list_display = ('telephone', 'nom', 'ville', 'statut', 'is_staff', 'is_active')
+    search_fields = ('telephone', 'nom')
+    ordering = ('telephone',)
+    fieldsets = (
+        (None, {'fields': ('telephone', 'password')}),
+        ('Infos', {'fields': ('nom', 'ville', 'langue', 'statut')}),
+        ('Permissions', {'fields': ('is_staff', 'is_active', 'is_superuser', 'groups', 'user_permissions')}),
+    )
+    add_fieldsets = (
+        (None, {
+            'classes': ('wide',),
+            'fields': ('telephone', 'password1', 'password2', 'nom', 'ville'),
+        }),
+    )
+
+@admin.register(CodeOtp)
+class CodeOtpAdmin(admin.ModelAdmin):
+    list_display = ('telephone', 'cree_le', 'expiration', 'utilise')
+    list_filter = ('utilise',)
+
+@admin.register(Consentement)
+class ConsentementAdmin(admin.ModelAdmin):
+    list_display = ('utilisateur', 'type_consentement', 'version_texte', 'date')
