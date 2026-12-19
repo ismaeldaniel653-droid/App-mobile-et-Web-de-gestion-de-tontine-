@@ -1,20 +1,16 @@
-import { useState } from "react";
+
+        
+  import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { clientApi, enregistrerJetons } from "../api/clientApi.js";
 
 function messageErreur(erreur) {
   const donnees = erreur.response?.data;
-  if (typeof donnees?.erreur === "string") {
-    return donnees.erreur;
-  }
-  if (typeof donnees?.detail === "string") {
-    return donnees.detail;
-  }
+  if (typeof donnees?.erreur === "string") return donnees.erreur;
+  if (typeof donnees?.detail === "string") return donnees.detail;
   if (donnees && typeof donnees === "object") {
     const premierChamp = Object.values(donnees)[0];
-    if (Array.isArray(premierChamp) && typeof premierChamp[0] === "string") {
-      return premierChamp[0];
-    }
+    if (Array.isArray(premierChamp) && typeof premierChamp[0] === "string") return premierChamp[0];
   }
   return "Une erreur est survenue. Veuillez réessayer.";
 }
@@ -39,15 +35,15 @@ export default function EcranConnexion({ jetonInvitation }) {
       if (!codeEnvoye) {
         const { data } = await clientApi.post("/auth/demander-code/", { telephone });
         setCodeEnvoye(true);
-        if (data.code_test) {
-          setCode(data.code_test);
-          setConfirmation(
-            `Code de démonstration local : ${data.code_test}. Aucun SMS ni WhatsApp n’a été envoyé.`
-          );
+
+        // 👇 ON ACCEPTE LES 3 NOMS POSSIBLES DU BACKEND
+        const codeRecu = data.code_test || data.code || data.otp || data.code_demo;
+
+        if (codeRecu) {
+          setCode(String(codeRecu));
+          setConfirmation(`✅ Ton code démo : ${codeRecu}. Il est déjà rempli, clique juste sur Vérifier le code.`);
         } else {
-          setConfirmation(
-            "Demande acceptée. Si la démo privée est activée, aucun SMS ni WhatsApp n’est envoyé : le code apparaît dans les journaux Runtime de l’API Render."
-          );
+          setConfirmation("Demande acceptée. Si le code ne s'affiche pas, va dans les Logs Render et cherche OTP.");
         }
         return;
       }
@@ -90,11 +86,9 @@ export default function EcranConnexion({ jetonInvitation }) {
         Numéro de téléphone
         <input
           id="telephone"
-          name="telephone"
           type="tel"
-          autoComplete="tel"
           value={telephone}
-          onChange={(evenement) => setTelephone(evenement.target.value)}
+          onChange={(e) => setTelephone(e.target.value)}
           disabled={codeEnvoye || chargement}
           required
           className="mt-2 w-full rounded-xl border border-bordure-claire bg-noir-clair px-4 py-3.5 text-base text-texte outline-none transition placeholder:text-texte-faible focus:border-accent disabled:opacity-60"
@@ -108,12 +102,10 @@ export default function EcranConnexion({ jetonInvitation }) {
             Code de vérification
             <input
               id="code"
-              name="code"
               type="text"
               inputMode="numeric"
-              autoComplete="one-time-code"
               value={code}
-              onChange={(evenement) => setCode(evenement.target.value.replace(/\D/g, "").slice(0, 6))}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
               required
               minLength={6}
               maxLength={6}
@@ -125,12 +117,11 @@ export default function EcranConnexion({ jetonInvitation }) {
             <input
               type="checkbox"
               checked={consentementAccepte}
-              onChange={(evenement) => setConsentementAccepte(evenement.target.checked)}
+              onChange={(e) => setConsentementAccepte(e.target.checked)}
               className="mt-1 h-4 w-4 accent-accent"
             />
             <span>
-              J’accepte les conditions d’utilisation et le traitement de mes données selon
-              la version <b className="text-texte">v1</b>.
+              J’accepte les conditions d’utilisation et le traitement de mes données selon la version <b className="text-texte">v1</b>.
             </span>
           </label>
           <button
