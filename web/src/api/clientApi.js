@@ -1,6 +1,11 @@
 import axios from "axios";
 
-const baseApi = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
+// 👇 SI VITE_API_URL n'est pas mis sur Vercel, on va quand même sur Render
+const urlBrute = import.meta.env.VITE_API_URL || "https://app-mobile-et-web-de-gestion-de-tontine.onrender.com";
+const baseApi = urlBrute.replace(/\/+$/, "").endsWith("/api")
+  ? urlBrute.replace(/\/+$/, "")
+  : urlBrute.replace(/\/+$/, "") + "/api";
+
 const cleJetonAcces = "vakoa_jeton_acces";
 const cleJetonRafraichissement = "vakoa_jeton_rafraichissement";
 const clientApi = axios.create({
